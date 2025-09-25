@@ -1,0 +1,16 @@
+Tech Now | Rejected | Semantically too similar to existing title: 'Tech Today' | Probability=30.00%
+Hindustan Time | Rejected | Semantically too similar to existing title: 'Times of India' | Probability=30.00%
+Economic Report | Accepted | Passed all checks | Probability=100.00%
+The Daily Evening | Rejected | Contains disallowed prefix/suffix | Probability=0.00%
+Pratidin Sathya | Rejected | Too similar to existing title: 'Pratidin Sandhya' (score=90) | Probability=10.00%
+Wikipedia | Accepted | Passed all checks | Probability=100.00%
+Wow India,✅ Accepted,Passed all checks,1.00
+Wow India,Accepted ✅,Passed all checks,100.00
+The Daily Evening,Accepted ✅,Passed all checks,100.00
+Wow India,Accepted ✅,Passed all checks.,100.00
+The Pratidin Sadhya,Accepted ✅,Passed all checks.,100.00
+The Pratidin Sadhya,Accepted ✅,Passed all checks.,100.00
+The Pratidin Sadhya,Accepted ✅,Passed all checks.,100.00
+The Pratidin Sadhya,Accepted ✅,Passed all checks.,100.00
+The Daily Evening,Accepted ✅,Passed all checks.,100.00
+The Daily Evening | Rejected | Contains disallowed prefix/suffix | Probability=0.00%
