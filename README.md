@@ -1,4 +1,4 @@
-# title-verification-system
+# Title-Verification-System
 Project Overview :
 
 The Title Verification System is an AI-powered online platform designed to automatically verify new title submissions by comparing them against existing titles maintained by the Press Registrar General of India (PRGI). The system ensures that each submitted title is unique, compliant with guidelines, and does not create confusion with existing publications.
