@@ -1,7 +1,6 @@
-txt
-
+streamlit
+pandas
+sentence-transformers
 fuzzywuzzy
 python-Levenshtein
 soundex
-sentence-transformers
-pandas

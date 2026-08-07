@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from sentence_transformers import SentenceTransformer, util
+import time
 
 # =======================
 # CONFIG
@@ -8,24 +9,25 @@ from sentence_transformers import SentenceTransformer, util
 st.set_page_config(
     page_title="Title Verification System",
     page_icon="📰",
-    layout="wide"
+    layout="centered",
+    initial_sidebar_state="collapsed"
 )
 
 # =======================
 # LOAD MODEL & DATA
 # =======================
-# Cache the model to avoid re-loading on every user interaction
-@st.cache_resource
+@st.cache_resource(show_spinner="Loading NLP Model...")
 def load_model():
     return SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
 
 model = load_model()
 
-# Caching data loading for performance
-@st.cache_data
+@st.cache_data(show_spinner="Loading Title Database...")
 def load_data():
     df_titles = pd.read_csv("data/sample_titles.csv")
     existing_titles = df_titles['title'].tolist()
+    # Ensure titles are strings and drop NAs just in case
+    existing_titles = [str(t) for t in existing_titles if pd.notna(t)]
     existing_embeddings = model.encode(existing_titles, convert_to_tensor=True)
     return existing_titles, existing_embeddings
 
@@ -34,112 +36,118 @@ existing_titles, existing_embeddings = load_data()
 LOG_FILE = "data/logs.txt"
 
 # =======================
-# STYLING (UPDATED)
+# STYLING
 # =======================
 st.markdown("""
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
         /* Main page background */
         .stApp {
-            background-image: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-            background-attachment: fixed;
-            color: #333;
-        }
-
-        /* Adjusting main content block padding for better spacing */
-        .st-emotion-cache-1wv7k4k { /* This often targets the main content block */
-            padding-top: 3rem; /* Increase top padding */
-            padding-bottom: 3rem; /* Increase bottom padding */
-        }
-        
-        /* Adjusting font color for general text if needed */
-        p, .stMarkdown {
-            color: #444;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
         }
 
         h1 {
-            color: #1e3a8a;
+            color: #38bdf8;
             font-weight: 700;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
             text-align: center;
-            margin-bottom: 0.5em; /* Space below title */
-        }
-        h3 {
-            font-weight: 600;
-            text-align: center;
-            color: #333; /* Ensure subheaders are visible */
-            margin-top: 1.5em; /* Space above subheader */
+            font-size: 2.5rem;
+            margin-bottom: 0.2em;
         }
         
-        /* Customizing the "Enter New Title" descriptive text */
-        .stMarkdown p {
-            font-size: 1.2em;
-            color: #555;
+        .subtitle {
+            color: #94a3b8;
             text-align: center;
-            margin-bottom: 2em; /* More space below description */
+            font-size: 1.1rem;
+            margin-bottom: 2.5rem;
+            font-weight: 300;
         }
 
-        /* Button styling */
-        .stButton>button {
-            background-color: #3b82f6; /* A vibrant blue */
+        /* Input styling */
+        .stTextInput>div>div>input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             color: white;
-            font-size: 16px;
-            font-weight: bold;
             border-radius: 12px;
-            padding: 10px 20px;
-            border: none;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            transition: all 0.3s ease;
-            width: 100%; /* Make button fill its column */
-        }
-        .stButton>button:hover {
-            background-color: #2563eb; /* Darker blue on hover */
-            transform: translateY(-2px);
-            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
-        }
-
-        /* Text input styling */
-        .stTextInput>div>div>input { /* More specific selector for the actual input field */
-            height: 50px;
+            padding: 15px;
             font-size: 18px;
-            border-radius: 12px;
-            border: 2px solid #a8c4ea; /* Softer blue border */
-            padding: 0 15px;
-            box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
-            background-color: #ffffff; /* Explicitly white background */
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         }
         .stTextInput>div>div>input:focus {
-            border-color: #3b82f6; /* Highlight border on focus */
-            box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25); /* Focus ring */
-            outline: none; /* Remove default outline */
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
         }
-
-        /* Styling for the alert messages (Accepted/Rejected/Warning/Info) */
-        .stAlert > div {
+        
+        /* Button styling */
+        .stButton>button {
+            background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+            color: white;
+            font-weight: 600;
             border-radius: 12px;
-            margin-top: 1.5em; /* Space above alerts */
-            padding: 1em 1.5em; /* More padding inside alerts */
-            font-size: 1.1em;
-            line-height: 1.5;
+            padding: 12px 24px;
+            border: none;
+            width: 100%;
+            height: 100%;
+            transition: all 0.3s ease;
         }
-        .stAlert.success {
-            background-color: #d1fae5; /* Light green */
-            color: #065f46; /* Dark green text */
-            border-left: 5px solid #10b981; /* Green left border */
+        .stButton>button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.4);
+            border: none;
+            color: white;
         }
-        .stAlert.info {
-            background-color: #e0f2fe; /* Light blue */
-            color: #0c4a6e; /* Dark blue text */
-            border-left: 5px solid #38bdf8; /* Blue left border */
+        
+        /* Glassmorphism Cards */
+        .result-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            margin-top: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            animation: fadeIn 0.5s ease-out;
         }
-        .stAlert.warning {
-            background-color: #fffbeb; /* Light yellow */
-            color: #92400e; /* Dark yellow text */
-            border-left: 5px solid #fbbf24; /* Yellow left border */
+        
+        .accepted {
+            border-top: 4px solid #10b981;
         }
-        .stAlert.error { /* Added styling for error specifically for 'Rejected' */
-            background-color: #fee2e2; /* Light red */
-            color: #991b1b; /* Dark red text */
-            border-left: 5px solid #ef4444; /* Red left border */
+        
+        .rejected {
+            border-top: 4px solid #ef4444;
+        }
+        
+        .result-header {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .result-detail {
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            margin-bottom: 8px;
+        }
+        
+        .highlight {
+            color: #f8fafc;
+            font-weight: 600;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Progress bar color override */
+        .stProgress > div > div > div {
+            background-color: #38bdf8;
         }
     </style>
 """, unsafe_allow_html=True)
@@ -147,46 +155,78 @@ st.markdown("""
 # =======================
 # HEADER
 # =======================
-st.title("📰 Title Verification System")
-st.markdown("<p>Enter a new title below and check if it can be accepted or rejected!</p>", unsafe_allow_html=True)
+st.markdown("<h1>📰 PRGI Title Verification</h1>", unsafe_allow_html=True)
+st.markdown("<div class='subtitle'>AI-Powered Semantic Checking against Database of 8,000+ Registered Titles</div>", unsafe_allow_html=True)
 
 # =======================
 # USER INPUT & VERIFICATION
 # =======================
-st.subheader("Enter New Title:")
-col1, col2 = st.columns([4, 1])
+col1, col2 = st.columns([3, 1])
 with col1:
-    new_title = st.text_input(" ", label_visibility="collapsed", placeholder="e.g., The Future of AI in Healthcare")
+    new_title = st.text_input(" ", label_visibility="collapsed", placeholder="Enter proposed publication title...")
 with col2:
-    if st.button("Verify"):
-        if new_title.strip() == "":
-            st.warning("⚠️ Please enter a title to verify.")
-        else:
+    verify_clicked = st.button("Verify Title")
+
+if verify_clicked:
+    if not new_title.strip():
+        st.warning("⚠️ Please enter a title to verify.")
+    else:
+        with st.spinner("Analyzing semantics & searching database..."):
+            time.sleep(0.5) # Slight delay for UX effect
+            
             # Compute similarity
             new_embedding = model.encode(new_title, convert_to_tensor=True)
             scores = util.cos_sim(new_embedding, existing_embeddings)[0]
             max_score = float(scores.max())
             max_index = int(scores.argmax())
             
-            # Decision
-            if max_score > 0.85:
-                status = "Rejected ❌"
-                reason = f"Too similar to an existing title: '{existing_titles[max_index]}'"
-                probability = (1 - max_score) * 100
-                st.error(f"### {status}") # Use st.error for rejected
-                st.warning(f"**Reason:** {reason}")
-                st.info(f"**Similarity Score:** {max_score:.2f}")
+            top_match = existing_titles[max_index]
+            similarity_percent = max_score * 100
+            
+            # Decision threshold
+            THRESHOLD = 0.85
+            
+            if max_score > THRESHOLD:
+                status = "REJECTED"
+                confidence = similarity_percent
+                card_class = "rejected"
+                icon = "❌"
+                color = "#ef4444"
+                reason = "Fails uniqueness check. Dangerously high similarity to an existing active publication."
             else:
-                status = "Accepted ✅"
-                reason = "Passed all checks."
-                probability = 100.0
-                st.success(f"### {status}") # Use st.success for accepted
-                st.info(f"**Reason:** {reason}")
-                st.success(f"**Confidence Score:** {probability:.2f}%")
+                status = "ACCEPTED"
+                confidence = (1 - max_score) * 100
+                card_class = "accepted"
+                icon = "✅"
+                color = "#10b981"
+                reason = "Passes uniqueness check. Title shows sufficient distinctiveness."
+
+            # Render custom result card
+            st.markdown(f"""
+                <div class="result-card {card_class}">
+                    <div class="result-header" style="color: {color};">
+                        {icon} Result: {status}
+                    </div>
+                    <div class="result-detail">
+                        Confidence Score: <span class="highlight">{confidence:.1f}%</span>
+                    </div>
+                    <div class="result-detail">
+                        Reason: <span class="highlight">{reason}</span>
+                    </div>
+                    <hr style="border-color: rgba(255,255,255,0.1); margin: 15px 0;">
+                    <div class="result-detail" style="font-size: 0.95rem; color: #94a3b8;">
+                        Closest Database Match: <span style="color: #cbd5e1; font-style: italic;">"{top_match}"</span> (Similarity: {similarity_percent:.1f}%)
+                    </div>
+                </div>
+            """, unsafe_allow_html=True)
             
             # Log submission
-            with open(LOG_FILE, "a", encoding="utf-8") as f:
-                f.write(f"{new_title},{status},{reason},{probability:.2f}\n")
+            try:
+                with open(LOG_FILE, "a", encoding="utf-8") as f:
+                    f.write(f"{new_title},{status},{top_match},{similarity_percent:.2f}\\n")
+            except Exception as e:
+                pass
 
-
-
+# Display DB Stats softly at bottom
+st.markdown("<br><br><br>", unsafe_allow_html=True)
+st.markdown(f"<p style='text-align: center; color: #64748b; font-size: 0.8rem;'>Currently indexing {len(existing_titles):,} active titles.</p>", unsafe_allow_html=True)
