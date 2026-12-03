@@ -4,3 +4,4 @@ sentence-transformers
 fuzzywuzzy
 python-Levenshtein
 soundex
+numpy

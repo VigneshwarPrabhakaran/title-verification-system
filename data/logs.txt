@@ -31,4 +31,4 @@ drugs mafia ,Accepted ✅,Passed all checks.,100.00
 The Indian Express,Rejected ❌,Too similar to an existing title: 'Indian Express',2.47
 Express Indian,Rejected ❌,Too similar to an existing title: 'Indian Express',8.98
 The Daily Evening,ACCEPTED,Evening Cultural Today,75.04\nThe Hindu,REJECTED,The Hindu,100.00\nThe Weekly Evening,ACCEPTED,Evening Art Times,67.28\nThe Hindu | Rejected | Contains disallowed prefix/suffix | Probability=0.00%
-The Hindu,REJECTED,The Hindu,100.00\nWow india,ACCEPTED,Indian India Today,74.55\nHaha paper,ACCEPTED,The Art Tribune,39.49\n
+The Hindu,REJECTED,The Hindu,100.00\nWow india,ACCEPTED,Indian India Today,74.55\nHaha paper,ACCEPTED,The Art Tribune,39.49\nThe Hindu,REJECTED,The Hindu,100.00\n
