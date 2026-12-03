@@ -1,7 +1,4 @@
 streamlit
 pandas
-sentence-transformers
-fuzzywuzzy
-python-Levenshtein
-soundex
+scikit-learn
 numpy

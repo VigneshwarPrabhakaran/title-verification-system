@@ -1,7 +1,8 @@
-import streamlit as st
-import pandas as pd
-from sentence_transformers import SentenceTransformer, util
 import time
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+import streamlit as st
 
 # =======================
 # CONFIG
@@ -10,38 +11,43 @@ st.set_page_config(
     page_title="Title Verification System",
     page_icon="📰",
     layout="centered",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="collapsed",
 )
 
-# =======================
-# LOAD MODEL & DATA
-# =======================
-@st.cache_resource(show_spinner="Loading NLP Model...")
-def load_model():
-    return SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
 
-model = load_model()
-
+# =======================
+# LOAD DATA & VECTORIZER
+# =======================
 @st.cache_data(show_spinner="Loading Title Database...")
 def load_data():
     df_titles = pd.read_csv("data/sample_titles.csv")
-    existing_titles = df_titles['title'].tolist()
-    # Ensure titles are strings and drop NAs just in case
-    existing_titles = [str(t) for t in existing_titles if pd.notna(t)]
-    existing_embeddings = model.encode(existing_titles, convert_to_tensor=True)
-    return existing_titles, existing_embeddings
+    existing_titles = [
+        str(t).strip()
+        for t in df_titles["title"].tolist()
+        if pd.notna(t) and str(t).strip()
+    ]
+    vectorizer = TfidfVectorizer(
+        lowercase=True,
+        stop_words="english",
+        ngram_range=(1, 2),
+        sublinear_tf=True,
+    )
+    tfidf_matrix = vectorizer.fit_transform(existing_titles)
+    return existing_titles, vectorizer, tfidf_matrix
 
-existing_titles, existing_embeddings = load_data()
+
+existing_titles, vectorizer, tfidf_matrix = load_data()
 
 LOG_FILE = "data/logs.txt"
 
 # =======================
 # STYLING
 # =======================
-st.markdown("""
+st.markdown(
+    """
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
-        
+
         /* Main page background */
         .stApp {
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
@@ -56,7 +62,7 @@ st.markdown("""
             font-size: 2.5rem;
             margin-bottom: 0.2em;
         }
-        
+
         .subtitle {
             color: #94a3b8;
             text-align: center;
@@ -79,7 +85,7 @@ st.markdown("""
             border-color: #38bdf8;
             box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
         }
-        
+
         /* Button styling */
         .stButton>button {
             background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
@@ -98,7 +104,7 @@ st.markdown("""
             border: none;
             color: white;
         }
-        
+
         /* Glassmorphism Cards */
         .result-card {
             background: rgba(255, 255, 255, 0.05);
@@ -111,15 +117,15 @@ st.markdown("""
             box-shadow: 0 10px 25px rgba(0,0,0,0.2);
             animation: fadeIn 0.5s ease-out;
         }
-        
+
         .accepted {
             border-top: 4px solid #10b981;
         }
-        
+
         .rejected {
             border-top: 4px solid #ef4444;
         }
-        
+
         .result-header {
             font-size: 1.5rem;
             font-weight: 700;
@@ -128,81 +134,98 @@ st.markdown("""
             align-items: center;
             gap: 10px;
         }
-        
+
         .result-detail {
             font-size: 1.1rem;
             color: #cbd5e1;
             margin-bottom: 8px;
         }
-        
+
         .highlight {
             color: #f8fafc;
             font-weight: 600;
         }
-        
+
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        
+
         /* Progress bar color override */
         .stProgress > div > div > div {
             background-color: #38bdf8;
         }
     </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 # =======================
 # HEADER
 # =======================
 st.markdown("<h1>📰 PRGI Title Verification</h1>", unsafe_allow_html=True)
-st.markdown("<div class='subtitle'>AI-Powered Semantic Checking against Database of 8,000+ Registered Titles</div>", unsafe_allow_html=True)
+st.markdown(
+    "<div class='subtitle'>Similarity & Uniqueness Checking against Registered Titles</div>",
+    unsafe_allow_html=True,
+)
 
 # =======================
 # USER INPUT & VERIFICATION
 # =======================
 col1, col2 = st.columns([3, 1])
 with col1:
-    new_title = st.text_input(" ", label_visibility="collapsed", placeholder="Enter proposed publication title...")
+    new_title = st.text_input(
+        " ",
+        label_visibility="collapsed",
+        placeholder="Enter proposed publication title...",
+    )
 with col2:
     verify_clicked = st.button("Verify Title")
 
 if verify_clicked:
-    if not new_title.strip():
+    cleaned_title = new_title.strip()
+    if not cleaned_title:
         st.warning("⚠️ Please enter a title to verify.")
+    elif not existing_titles or tfidf_matrix.shape[0] == 0:
+        st.error("No titles found in data/sample_titles.csv.")
     else:
-        with st.spinner("Analyzing semantics & searching database..."):
-            time.sleep(0.5) # Slight delay for UX effect
-            
-            # Compute similarity
-            new_embedding = model.encode(new_title, convert_to_tensor=True)
-            scores = util.cos_sim(new_embedding, existing_embeddings)[0]
-            max_score = float(scores.max())
+        with st.spinner("Analyzing title & searching database..."):
+            time.sleep(0.3)
+
+            query_vec = vectorizer.transform([cleaned_title])
+            scores = cosine_similarity(query_vec, tfidf_matrix)[0]
             max_index = int(scores.argmax())
-            
+            max_score = float(scores[max_index])
+
             top_match = existing_titles[max_index]
             similarity_percent = max_score * 100
-            
-            # Decision threshold
+
+            # Decision threshold (tune if needed for TF-IDF scores)
             THRESHOLD = 0.85
-            
+
             if max_score > THRESHOLD:
                 status = "REJECTED"
                 confidence = similarity_percent
                 card_class = "rejected"
                 icon = "❌"
                 color = "#ef4444"
-                reason = "Fails uniqueness check. Dangerously high similarity to an existing active publication."
+                reason = (
+                    "Fails uniqueness check. High similarity to an existing"
+                    " active publication."
+                )
             else:
                 status = "ACCEPTED"
                 confidence = (1 - max_score) * 100
                 card_class = "accepted"
                 icon = "✅"
                 color = "#10b981"
-                reason = "Passes uniqueness check. Title shows sufficient distinctiveness."
+                reason = (
+                    "Passes uniqueness check. Title shows sufficient"
+                    " distinctiveness."
+                )
 
-            # Render custom result card
-            st.markdown(f"""
+            st.markdown(
+                f"""
                 <div class="result-card {card_class}">
                     <div class="result-header" style="color: {color};">
                         {icon} Result: {status}
@@ -218,15 +241,24 @@ if verify_clicked:
                         Closest Database Match: <span style="color: #cbd5e1; font-style: italic;">"{top_match}"</span> (Similarity: {similarity_percent:.1f}%)
                     </div>
                 </div>
-            """, unsafe_allow_html=True)
-            
-            # Log submission
+            """,
+                unsafe_allow_html=True,
+            )
+
+            # Log submission safely
             try:
                 with open(LOG_FILE, "a", encoding="utf-8") as f:
-                    f.write(f"{new_title},{status},{top_match},{similarity_percent:.2f}\\n")
-            except Exception as e:
+                    safe_title = cleaned_title.replace("\n", " ")
+                    safe_match = top_match.replace("\n", " ")
+                    f.write(
+                        f"{safe_title},{status},{safe_match},{similarity_percent:.2f}\n"
+                    )
+            except Exception:
                 pass
 
 # Display DB Stats softly at bottom
 st.markdown("<br><br><br>", unsafe_allow_html=True)
-st.markdown(f"<p style='text-align: center; color: #64748b; font-size: 0.8rem;'>Currently indexing {len(existing_titles):,} active titles.</p>", unsafe_allow_html=True)
+st.markdown(
+    f"<p style='text-align: center; color: #64748b; font-size: 0.8rem;'>Currently indexing {len(existing_titles):,} active titles.</p>",
+    unsafe_allow_html=True,
+)
